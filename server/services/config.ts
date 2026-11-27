@@ -15,6 +15,10 @@ export interface AppConfig {
   bedrockCloudApiKey?: string;
   bedrockModel?: string;
   anthropicApiKey?: string;
+  minimaxApiKey?: string;
+  minimaxApiUrl?: string;
+  minimaxModel?: string;
+  enableHybridHighlight?: boolean;
   telegramBotToken?: string;
   telegramAllowedUsers?: string;
   defaultAspectRatio?: '16:9' | '9:16';
@@ -44,6 +48,10 @@ const DEFAULT_CONFIG: AppConfig = {
   bedrockCloudApiKey: process.env.BEDROCK_CLOUD_API_KEY || '',
   bedrockModel: process.env.BEDROCK_MODEL || 'claude-sonnet-5-5',
   anthropicApiKey: process.env.ANTHROPIC_API_KEY || '',
+  minimaxApiKey: process.env.MINIMAX_API_KEY || '',
+  minimaxApiUrl: process.env.MINIMAX_API_URL || 'https://api.minimax.io/v1/chat/completions',
+  minimaxModel: process.env.MINIMAX_MODEL || 'MiniMax-Text-01',
+  enableHybridHighlight: true,
   telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || '',
   telegramAllowedUsers: process.env.TELEGRAM_ALLOWED_USERS || '',
   defaultAspectRatio: '9:16',

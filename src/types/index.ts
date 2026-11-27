@@ -110,8 +110,12 @@ export interface AppConfig {
   hasBedrockCredentials: boolean;
   hasBedrockCloudKey: boolean;
   hasAnthropicKey: boolean;
+  hasMinimaxKey?: boolean;
   hasTelegramToken: boolean;
   isPostgresConnected?: boolean;
+  minimaxApiUrl?: string;
+  minimaxModel?: string;
+  enableHybridHighlight?: boolean;
   bedrockApiUrl: string;
   bedrockModel: string;
   awsRegion: string;

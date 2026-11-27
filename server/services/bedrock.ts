@@ -1,6 +1,16 @@
 import { BedrockRuntimeClient, InvokeModelCommand } from '@aws-sdk/client-bedrock-runtime';
 import Anthropic from '@anthropic-ai/sdk';
 import { TranscriptionResult } from './deepgram';
+import type { SceneSegment } from './sceneDetector';
+import type { AudioHighlightPeak } from './audioAnalyzer';
+import type { VisualFrameContext } from './minimaxVision';
+
+export interface HybridAnalysisContext {
+  sceneEngine?: string;
+  scenes?: SceneSegment[];
+  audioPeaks?: AudioHighlightPeak[];
+  visualContexts?: VisualFrameContext[];
+}
 
 export interface ViralClip {
   id: string;
@@ -32,6 +42,7 @@ export interface AnalysisOptions {
   targetDuration?: '30s' | '60s' | '120s' | 'custom' | 'auto';
   customDurationMin?: number;
   customDurationMax?: number;
+  hybridContext?: HybridAnalysisContext;
 }
 
 export function parseViralClipsJson(raw: string, totalDuration?: number): ViralClip[] {
@@ -426,6 +437,53 @@ export async function analyzeViralMoments(
     ? `\n🎯 USER'S SPECIAL DIRECTIVE (HIGH PRIORITY):\n"${options.customPrompt.trim()}"\n\nCRITICAL INSTRUCTION FOR USER DIRECTIVE:\nThe user provided the specific directive above. You MUST prioritize and select video segments that specifically match and fulfill this user request (e.g. topic focus, specific joke, advice, story, or reaction). Ensure the selected clips adhere to this focus while maintaining a strong opening hook.\n`
     : '';
 
+  // Build Hybrid Multimodal Context Block (PySceneDetect + Audio Analysis + MiniMax Vision)
+  const hc = options?.hybridContext;
+  let hybridBlock = '';
+  if (hc) {
+    const parts: string[] = [];
+
+    if (hc.audioPeaks && hc.audioPeaks.length > 0) {
+      const peakLines = hc.audioPeaks.map(
+        (p) =>
+          `• [${formatTime(p.start)} - ${formatTime(p.end)}] Energy Score: ${p.energyScore}/100 | +${p.deltaDb}dB | ${p.speechRateWps} words/s | Tag: ${p.emotionTag}`
+      );
+      parts.push(
+        `🔊 AUDIO ENERGY, LAUGHTER & EMOTION PEAKS (FFmpeg + Speech Rate Analysis):\n${peakLines.join('\n')}`
+      );
+    }
+
+    if (hc.visualContexts && hc.visualContexts.length > 0) {
+      const visionLines = hc.visualContexts.map(
+        (v) =>
+          `• [${formatTime(v.timestamp)}] (${v.emotion_or_action}, Visual Excitement: ${v.visual_excitement}/10): ${v.visual_summary}`
+      );
+      parts.push(
+        `👁️ VISUAL FRAME CONTEXT (MiniMax Vision Analysis):\n${visionLines.join('\n')}`
+      );
+    }
+
+    if (hc.scenes && hc.scenes.length > 0) {
+      const sceneLines = hc.scenes
+        .slice(0, 40)
+        .map((s, i) => `Scene ${i + 1}: [${formatTime(s.start)} - ${formatTime(s.end)}] (${s.duration}s)`);
+      parts.push(
+        `🎬 VISUAL SCENE BOUNDARIES (${hc.sceneEngine || 'PySceneDetect'}):\n${sceneLines.join(' | ')}`
+      );
+    }
+
+    if (parts.length > 0) {
+      hybridBlock =
+        `\n=== HYBRID MULTIMODAL SIGNALS (FUSE WITH TRANSCRIPT) ===\n` +
+        `${parts.join('\n\n')}\n` +
+        `=======================================================\n` +
+        `MULTIMODAL FUSION INSTRUCTIONS:\n` +
+        `- Prioritize moments where HIGH AUDIO ENERGY/EMOTION PEAKS or HIGH VISUAL EXCITEMENT align with compelling spoken hooks.\n` +
+        `- Align clip start_time/end_time cleanly with Scene Boundaries and natural sentence breaks so clips never cut awkwardly mid-action.\n` +
+        `- Reference both what is SAID and what HAPPENS VISUALLY/EMOTIONALLY in your "virality_reason" and "hook_summary".\n`;
+    }
+  }
+
   const systemPrompt =
     'You are an automated video intelligence API. You MUST output ONLY a valid raw JSON array starting with [ and ending with ]. Never output markdown codeblocks, text explanations, or trailing commentary. CRITICAL: Every single string value, including all hashtags in the hashtags array, MUST be enclosed in valid double quotes (e.g. ["#viral", "#streamer", "#gaming"]). Never output unquoted words or raw hashtags like #tag, and never write comments.';
 
@@ -440,7 +498,7 @@ export async function analyzeViralMoments(
   const prompt = `You are an elite short-form video strategist, viral clip researcher, and editor for YouTube Shorts, TikTok, and Instagram Reels.
 Video Title: "${videoTitle}"
 Total Video Duration: ${Math.floor(totalDuration)} seconds.
-${userDirectiveBlock}
+${userDirectiveBlock}${hybridBlock}
 Here is the timestamped transcription:
 ${transcriptLines.join('\n')}
 
@@ -665,7 +723,11 @@ export function generateHeuristicViralClips(
       const sliceText = utterances.slice(currentStartIdx, endIdx + 1).map(u => u.transcript).join(' ');
       const hook = startUtterance.transcript.slice(0, 100);
       const hookSummary = startUtterance.transcript.split(/\s+/).slice(0, 7).join(' ') || (videoTitle ? videoTitle.slice(0, 35) : 'Momen Viral!');
-      const score = Math.max(82, 95 - clips.length * 2);
+      const overlappingPeak = options?.hybridContext?.audioPeaks?.find(
+        (p) => p.start >= startTime && p.start <= endTime
+      );
+      const baseScore = Math.max(82, 95 - clips.length * 2);
+      const score = overlappingPeak ? Math.min(99, baseScore + 4) : baseScore;
 
       clips.push({
         id: `clip-${clips.length + 1}`,

@@ -41,8 +41,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     fontconfig \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Edge-TTS for Indonesian & multilingual voiceovers
-RUN pip install --no-cache-dir edge-tts --break-system-packages
+# Install Edge-TTS and PySceneDetect for Hybrid AI Highlight Detection
+RUN pip install --no-cache-dir edge-tts scenedetect --break-system-packages
 
 # Install standalone yt-dlp binary
 RUN curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp \
@@ -62,8 +62,9 @@ RUN npm install --omit=dev
 COPY --from=builder /app/dist/ ./dist/
 COPY --from=builder /app/dist-server/ ./dist-server/
 
-# Copy helper scripts and models (face detection & retro hook card generator)
+# Copy helper scripts and models (face detection, scene detection & retro hook card generator)
 COPY server/services/face_detector.py ./server/services/face_detector.py
+COPY server/services/scene_detector.py ./server/services/scene_detector.py
 COPY server/services/hook_card_generator.py ./server/services/hook_card_generator.py
 
 # Create persistent data directories

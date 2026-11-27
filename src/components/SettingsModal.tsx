@@ -25,6 +25,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [awsSecretAccessKey, setAwsSecretAccessKey] = useState('');
   const [bedrockModelId, setBedrockModelId] = useState('anthropic.claude-3-5-sonnet-20241022-v2:0');
   const [anthropicKey, setAnthropicKey] = useState('');
+  const [minimaxApiKey, setMinimaxApiKey] = useState('');
+  const [minimaxApiUrl, setMinimaxApiUrl] = useState('https://api.minimax.io/v1/chat/completions');
+  const [minimaxModel, setMinimaxModel] = useState('MiniMax-Text-01');
+  const [enableHybridHighlight, setEnableHybridHighlight] = useState(true);
   const [telegramToken, setTelegramToken] = useState('');
   const [telegramAllowed, setTelegramAllowed] = useState('');
 
@@ -49,6 +53,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       if (config.bedrockModel) setBedrockModel(config.bedrockModel);
       setAwsRegion(config.awsRegion || 'us-east-1');
       setBedrockModelId(config.bedrockModelId || 'anthropic.claude-3-5-sonnet-20241022-v2:0');
+      if (config.minimaxApiUrl) setMinimaxApiUrl(config.minimaxApiUrl);
+      if (config.minimaxModel) setMinimaxModel(config.minimaxModel);
+      if (config.enableHybridHighlight !== undefined) setEnableHybridHighlight(config.enableHybridHighlight);
       if (config.enableWatermark !== undefined) setEnableWatermark(config.enableWatermark);
       if (config.watermarkUrl) setWatermarkUrl(config.watermarkUrl);
       if (config.enableHookCard !== undefined) setEnableHookCard(config.enableHookCard);
@@ -115,6 +122,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         bedrockModelId,
         bedrockApiUrl,
         bedrockModel,
+        minimaxApiUrl,
+        minimaxModel,
+        enableHybridHighlight,
         enableWatermark,
         enableHookCard,
         enableHookVoiceover,
@@ -127,6 +137,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       if (awsAccessKeyId.trim()) updates.awsAccessKeyId = awsAccessKeyId.trim();
       if (awsSecretAccessKey.trim()) updates.awsSecretAccessKey = awsSecretAccessKey.trim();
       if (anthropicKey.trim()) updates.anthropicApiKey = anthropicKey.trim();
+      if (minimaxApiKey.trim()) updates.minimaxApiKey = minimaxApiKey.trim();
       if (telegramToken.trim()) updates.telegramBotToken = telegramToken.trim();
       if (telegramAllowed.trim()) updates.telegramAllowedUsers = telegramAllowed.trim();
 
@@ -380,6 +391,75 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <span>{bedrockTestStatus.msg}</span>
             </div>
           )}
+        </div>
+
+        {/* Section 2B: Hybrid AI Highlight Detection & MiniMax Vision */}
+        <div className="space-y-3 p-4 rounded-xl bg-studio-surface/40 border border-studio-subtle">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-studio-gold" />
+              <label className="text-xs font-mono uppercase font-bold text-studio-text">
+                Hybrid Highlight + MiniMax Vision
+              </label>
+            </div>
+            {config?.hasMinimaxKey ? (
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-400">
+                Vision Active
+              </span>
+            ) : (
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-studio-surface border border-studio-subtle text-studio-muted">
+                Audio + Scene Only
+              </span>
+            )}
+          </div>
+
+          <p className="text-[11px] text-studio-muted leading-tight">
+            Menggabungkan PySceneDetect, Audio Energy/Emotion Analysis, MiniMax Vision (konteks visual frame), dan Claude Bedrock untuk memilih highlight paling akurat.
+          </p>
+
+          <label className="flex items-center gap-2 text-xs text-studio-text cursor-pointer pt-1">
+            <input
+              type="checkbox"
+              checked={enableHybridHighlight}
+              onChange={(e) => setEnableHybridHighlight(e.target.checked)}
+              className="rounded border-studio-subtle text-studio-gold focus:ring-studio-gold w-3.5 h-3.5 cursor-pointer"
+            />
+            <span>Aktifkan Hybrid Multimodal Highlight Detection</span>
+          </label>
+
+          <div className="space-y-2 pt-1">
+            <div>
+              <label className="text-[10px] font-mono text-studio-muted mb-1 block">MiniMax Vision API Key (Opsional untuk analisis frame)</label>
+              <input
+                type="password"
+                value={minimaxApiKey}
+                onChange={(e) => setMinimaxApiKey(e.target.value)}
+                placeholder={config?.hasMinimaxKey ? '•••••••••••••••••••••••••••••••• (Saved)' : 'Masukkan MiniMax API Key...'}
+                className="w-full px-3 py-2 bg-studio-surface border border-studio-subtle rounded-lg text-xs font-mono text-studio-text placeholder-studio-muted/60 focus:outline-none focus:border-studio-gold"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label className="text-[10px] font-mono text-studio-muted mb-1 block">MiniMax API URL</label>
+                <input
+                  type="text"
+                  value={minimaxApiUrl}
+                  onChange={(e) => setMinimaxApiUrl(e.target.value)}
+                  className="w-full px-2.5 py-1.5 bg-studio-surface border border-studio-subtle rounded text-xs font-mono text-studio-text focus:outline-none focus:border-studio-gold"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-mono text-studio-muted mb-1 block">MiniMax Vision Model</label>
+                <input
+                  type="text"
+                  value={minimaxModel}
+                  onChange={(e) => setMinimaxModel(e.target.value)}
+                  className="w-full px-2.5 py-1.5 bg-studio-surface border border-studio-subtle rounded text-xs font-mono text-studio-text focus:outline-none focus:border-studio-gold"
+                />
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* Section 3: Telegram Bot Integration */}

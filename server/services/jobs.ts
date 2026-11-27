@@ -13,6 +13,9 @@ import { detectFaceCrop } from './face_detector';
 import { generateIndonesianVoiceover } from './tts';
 import { generateHookCardPng, ensureDefaultWatermarkLogo } from './hookCard';
 import { detectPodcastLayout } from './podcast_layout';
+import { detectScenesAndKeyframes } from './sceneDetector';
+import { analyzeAudioEnergyAndEmotion } from './audioAnalyzer';
+import { analyzeFramesWithMiniMaxVision } from './minimaxVision';
 
 export interface ProjectJob {
   id: string;
@@ -442,11 +445,70 @@ class JobManager extends EventEmitter {
         return;
       }
 
-      // Step 4: Analyze with Claude 3.5 Sonnet on Bedrock
+      // Step 4: Hybrid AI Highlight Detection (Audio Energy + PySceneDetect + MiniMax Vision + Claude Bedrock)
+      let hybridContext: any = undefined;
+      if (config.enableHybridHighlight !== false) {
+        const tempFramesDir = path.resolve(this.dataDir, 'temp', `${job.id}_frames`);
+        try {
+          this.updateJob(jobId, {
+            status: 'analyzing',
+            progress: 72,
+            stageMessage: '🔊 Menganalisis energi audio, tawa & emosi suara...'
+          });
+          const audioResult = await analyzeAudioEnergyAndEmotion(audioPath, transcription, metadata.duration);
+
+          this.updateJob(jobId, {
+            status: 'analyzing',
+            progress: 77,
+            stageMessage: '🎬 Memecah scene & mengambil frame penting (FFmpeg + PySceneDetect)...'
+          });
+          const priorityTimestamps = audioResult.peaks.map((p) => p.start + 1.5);
+          const sceneResult = await detectScenesAndKeyframes(videoPath, tempFramesDir, {
+            maxKeyframes: 10,
+            priorityTimestamps,
+            durationSec: metadata.duration,
+          });
+
+          let visualContexts: any[] = [];
+          if (config.minimaxApiKey && config.minimaxApiKey.trim() && sceneResult.keyframes.length > 0) {
+            this.updateJob(jobId, {
+              status: 'analyzing',
+              progress: 83,
+              stageMessage: `👁️ Menganalisis ${sceneResult.keyframes.length} frame visual dengan MiniMax Vision...`
+            });
+            visualContexts = await analyzeFramesWithMiniMaxVision(sceneResult.keyframes, {
+              minimaxApiKey: config.minimaxApiKey,
+              minimaxApiUrl: config.minimaxApiUrl,
+              minimaxModel: config.minimaxModel,
+            });
+          }
+
+          hybridContext = {
+            sceneEngine: sceneResult.engine,
+            scenes: sceneResult.scenes,
+            audioPeaks: audioResult.peaks,
+            visualContexts,
+          };
+          console.log(
+            `[HybridHighlight] Job ${job.id}: ${sceneResult.totalScenes} scenes (${sceneResult.engine}), ` +
+            `${audioResult.peaks.length} audio peaks, ${visualContexts.length} vision frames.`
+          );
+        } catch (hybridErr: any) {
+          console.warn(`[HybridHighlight] Non-fatal error, proceeding with transcript-only Claude analysis: ${hybridErr.message}`);
+        } finally {
+          try {
+            if (fs.existsSync(tempFramesDir)) {
+              fs.rmSync(tempFramesDir, { recursive: true, force: true });
+            }
+          } catch {}
+        }
+      }
+
+      // Step 5: Analyze & Fuse all signals with Claude on Bedrock
       this.updateJob(jobId, {
         status: 'analyzing',
-        progress: 75,
-        stageMessage: 'Analyzing retention peaks with Claude 3.5 Sonnet (AWS Bedrock)...'
+        progress: 88,
+        stageMessage: '🧠 Menggabungkan seluruh sinyal (Audio + Visual + Transkrip) dengan Claude Bedrock...'
       });
 
       const clips = await analyzeViralMoments(
@@ -464,13 +526,14 @@ class JobManager extends EventEmitter {
         metadata.title,
         metadata.duration,
         (progress, stage) => {
-          this.updateJob(jobId, { progress: Math.min(95, Math.floor(75 + progress * 0.2)), stageMessage: stage });
+          this.updateJob(jobId, { progress: Math.min(98, Math.floor(88 + progress * 0.1)), stageMessage: stage });
         },
         {
           customPrompt: job.customPrompt,
           targetDuration: job.targetDuration,
           customDurationMin: job.customDurationMin,
           customDurationMax: job.customDurationMax,
+          hybridContext,
         }
       );
 
