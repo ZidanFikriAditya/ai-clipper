@@ -1,0 +1,36 @@
+# Environment variables & secrets (NEVER commit!)
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.env.*.local
+*.pem
+*.key
+*.crt
+credentials*.json
+cookies*.txt
+
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+dist-server/
+
+# Runtime data, user uploads, rendered clips, settings & DB state
+data/
+
+# Local binaries (installed automatically inside Docker)
+bin/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

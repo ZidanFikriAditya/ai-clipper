@@ -1,0 +1,49 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: klipstudio-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-klipstudio}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-klipstudio_secret_2026}
+      POSTGRES_DB: ${POSTGRES_DB:-klipstudio_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U klipstudio -d klipstudio_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  klipstudio:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: klipstudio-ai
+    restart: unless-stopped
+    shm_size: '1gb'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "5001:5001"
+    env_file:
+      - .env
+    environment:
+      - PORT=5001
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-klipstudio}:${POSTGRES_PASSWORD:-klipstudio_secret_2026}@postgres:5432/${POSTGRES_DB:-klipstudio_db}
+    volumes:
+      # Persist processed clips, downloaded source videos, subtitles, and settings
+      - ./data:/app/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5001/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  postgres_data:

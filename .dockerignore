@@ -1,0 +1,10 @@
+node_modules
+bin
+.git
+.gitignore
+data/downloads/*
+data/clips/*
+data/subtitles/*
+dist
+dist-server
+*.log

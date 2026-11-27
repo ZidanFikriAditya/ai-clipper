@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+@theme {
+  --color-studio-bg: #0B0D11;
+  --color-studio-canvas: #10141C;
+  --color-studio-surface: #161B26;
+  --color-studio-subtle: #1F2636;
+  --color-studio-hover: #262E40;
+  --color-studio-text: #F8FAFC;
+  --color-studio-muted: #8B95A5;
+  --color-studio-dim: #4B5565;
+  --color-studio-tally: #EF4444;
+  --color-studio-gold: #F59E0B;
+  --color-studio-lime: #10B981;
+  --color-studio-cyan: #06B6D4;
+  --color-studio-amber: #F97316;
+
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
+
+  --shadow-studio-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-studio-md: 0 4px 16px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  --shadow-studio-lg: 0 12px 32px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.07);
+  --shadow-tally-glow: 0 0 12px rgba(239, 68, 68, 0.35);
+  --shadow-gold-glow: 0 0 16px rgba(245, 158, 11, 0.25);
+}
+
+@layer base {
+  body {
+    background-color: #0B0D11;
+    color: #F8FAFC;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  /* Custom subtle dark scrollbar */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #0B0D11;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #1F2636;
+    border-radius: 3px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #262E40;
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-fadeIn {
+  animation: fadeIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
